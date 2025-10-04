@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NICT Tutorial - New Student Admission Form</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+  />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: "#3B82F6",
+            secondary: "#6366F1",
+            accent: "#8B5CF6",
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+      min-height: 100vh;
+    }
+    .form-section {
+      transition: all 0.3s ease;
+    }
+    .form-section:not(.active) {
+      display: none;
+    }
+    .form-step {
+      width: 30px;
+      height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background-color: #e5e7eb;
+      color: #6b7280;
+      font-weight: bold;
+    }
+    .form-step.active {
+      background-color: #3b82f6;
+      color: white;
+    }
+    .form-step.completed {
+      background-color: #10b981;
+      color: white;
+    }
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+    }
+    .error {
+      border-color: #ef4444 !important;
+    }
+    .save-message {
+      background-color: #d1fae5;
+      border: 1px solid #10b981;
+      color: #065f46;
+      padding: 8px 12px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      display: none;
+    }
+    .photo-preview {
+      max-width: 150px;
+      max-height: 150px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 2px solid #e5e7eb;
+    }
+    .photo-upload-area {
+      border: 2px dashed #d1d5db;
+      border-radius: 8px;
+      padding: 40px;
+      text-align: center;
+      background-color: #f9fafb;
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+    .photo-upload-area:hover,
+    .photo-upload-area.dragover {
+      border-color: #3b82f6;
+      background-color: #eff6ff;
+    }
+    .success-modal {
+      display: none;
+      position: fixed;
+      z-index: 1000;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0,0,0,0.5);
+    }
+    .success-modal-content {
+      background-color: #fefefe;
+      margin: 15% auto;
+      padding: 20px;
+      border: 1px solid #888;
+      width: 80%;
+      max-width: 500px;
+      border-radius: 10px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body class="py-8 px-4">
+  <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden">
+    <!-- Header -->
+    <div class="bg-gradient-to-r from-primary to-secondary text-white p-6 text-center">
+      <h1 class="text-3xl font-bold mb-2">NICT Tutorial</h1>
+      <p class="text-lg opacity-90">New Student Admission Form</p>
+    </div>
+
+    <!-- Progress Steps -->
+    <div class="flex justify-between items-center px-8 py-4 border-b">
+      <div class="flex items-center">
+        <div class="form-step active">1</div>
+        <span class="ml-2 font-medium text-primary">Personal Info</span>
+      </div>
+      <div class="h-1 w-8 bg-gray-300 mx-2"></div>
+      <div class="flex items-center">
+        <div class="form-step">2</div>
+        <span class="ml-2 font-medium text-gray-500">Academic Info</span>
+      </div>
+      <div class="h-1 w-8 bg-gray-300 mx-2"></div>
+      <div class="flex items-center">
+        <div class="form-step">3</div>
+        <span class="ml-2 font-medium text-gray-500">Subjects</span>
+      </div>
+      <div class="h-1 w-8 bg-gray-300 mx-2"></div>
+      <div class="flex items-center">
+        <div class="form-step">4</div>
+        <span class="ml-2 font-medium text-gray-500">Review</span>
+      </div>
+    </div>
+
+    <!-- Form Container -->
+    <form id="admissionForm" class="p-8" novalidate enctype="multipart/form-data">
+      <!-- Save Draft Message -->
+      <div id="saveMessage" class="save-message">
+        <i class="fas fa-save mr-2"></i>
+        Form draft saved successfully! You can load it later.
+      </div>
+
+      <!-- Section 1: Personal Information -->
+      <div class="form-section active" id="section1">
+        <h2 class="text-xl font-semibold mb-6 text-gray-800 border-b pb-2">
+          Personal Information
+        </h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- Student Photo Upload -->
+          <div class="md:col-span-2">
+            <label class="block text-sm font-medium text-gray-700 mb-1" for="studentPhoto">
+              Student Photo *
+            </label>
+            <div class="photo-upload-area" id="photoUploadArea">
+              <input
+                type="file"
+                id="studentPhoto"
+                name="studentPhoto"
+                accept="image/*"
+                required
+                class="hidden"
+              />
+              <i class="fas fa-camera text-3xl text-gray-400 mb-2"></i>
+              <p class="text-gray-600 mb-1">Click to upload or drag & drop your photo</p>
+              <p class="text-sm text-gray-500">JPG, PNG (Max 2MB)</p>
+            </div>
+            <div id="photoPreview" class="mt-4 hidden">
+              <img id="previewImg" class="photo-preview" alt="Student Photo Preview" />
+              <button
+                type="button"
+                id="removePhoto"
+                class="mt-2 text-red-600 hover:text-red-800 text-sm"
+              >
+                <i class="fas fa-trash mr-1"></i>Remove Photo
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label
+              class="block text-sm font-medium text-gray-700 mb-1"
+              for="studentName"
+              >Student Name *</label
+            >
+            <input
+              type="text"
+              id="studentName"
+              name="studentName"
+              required
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+              placeholder="Enter full name"
+            />
+          </div>
+
+          <div>
+            <label
+              class="block text-sm font-medium text-gray-700 mb-1"
+              for="fatherName"
+              >Father's Name *</label
+            >
+            <input
+              type="text"
+              id="fatherName"
+              name="fatherName"
+              required
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+              placeholder="Enter father's name"
+            />
+          </div>
+
+          <div>
+            <label
+              class="block text-sm font-medium text-gray-700 mb-1"
+              for="dob"
+              >Date of Birth *</label
+            >
+            <input
+              type="date"
+              id="dob"
+              name="dob"
+              required
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+            />
+          </div>
+
+          <div>
+            <label
+              class="block text-sm font-medium text-gray-700 mb-1"
+              for="gender"
+              >Gender *</label
+            >
+            <select
+              id="gender"
+              name="gender"
+              required
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+            >
+              <option value="">Select Gender</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+
+          <div class="md:col-span-2">
+            <label
+              class="block text-sm font-medium text-gray-700 mb-1"
+              for="address"
+              >Address *</label
+            >
+            <textarea
+              id="address"
+              name="address"
+              required
+              rows="3"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+              placeholder="Enter complete address"
+            ></textarea>
+          </div>
+
+          <div>
+            <label
+              class="block text-sm font-medium text-gray-700 mb-1"
+              for="email"
+              >Email Address *</label
+            >
+            <input
+              type="email"
+              id="email"
+              name="email"
+              required
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+              placeholder="Enter email address"
+            />
+          </div>
+
+          <div>
+            <label
+              class="block text-sm font-medium text-gray-700 mb-1"
+              for="phone"
+              >Phone Number *</label
+            >
+            <input
+              type="tel"
+              id="phone"
+              name="phone"
+              required
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+              placeholder="Enter phone number"
+            />
+          </div>
+        </div>
+
+        <div class="flex justify-between mt-8">
+          <div></div>
+          <button
+            type="button"
+            class="next-section bg-primary hover:bg-blue-600 text-white font-medium py-2 px-6 rounded-lg transition duration-300"
+          >
+            Next <i class="fas fa-arrow-right ml-2"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Section 2: Academic Information -->
+      <div class="form-section" id="section2">
+        <h2 class="text-xl font-semibold mb-6 text-gray-800 border-b pb-2">
+          Academic Information
+        </h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <label
+              class="block text-sm font-medium text-gray-700 mb-1"
+              for="schoolName"
+              >School Name *</label
+            >
+            <input
+              type="text"
+              id="schoolName"
+              name="schoolName"
+              required
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+              placeholder="Enter school name"
+            />
+          </div>
+
+          <div>
+            <label
+              class="block text-sm font-medium text-gray-700 mb-1"
+              for="classGrade"
+              >Class/Grade *</label
+            >
+            <select
+              id="classGrade"
+              name="classGrade"
+              required
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+            >
+              <option value="">Select Class</option>
+              <option value="9">Class 9</option>
+              <option value="10">Class 10</option>
+              <option value="11">Class 11</option>
+              <option value="12">Class 12</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              class="block text-sm font-medium text-gray-700 mb-1"
+              for="board"
+              >Board *</label
+            >
+            <select
+              id="board"
+              name="board"
+              required
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+            >
+              <option value="">Select Board</option>
+              <option value="CBSE">CBSE</option>
+              <option value="ICSE">ICSE</option>
+              <option value="State Board">State Board</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              class="block text-sm font-medium text-gray-700 mb-1"
+              for="percentage"
+              >Previous Year Percentage</label
+            >
+            <input
+              type="number"
+              id="percentage"
+              name="percentage"
+              min="0"
+              max="100"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+              placeholder="Enter percentage"
+            />
+          </div>
+        </div>
+
+        <div class="flex justify-between mt-8">
+          <button
+            type="button"
+            class="prev-section bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-2 px-6 rounded-lg transition duration-300"
+          >
+            <i class="fas fa-arrow-left mr-2"></i> Previous
+          </button>
+          <button
+            type="button"
+            class="next-section bg-primary hover:bg-blue-600 text-white font-medium py-2 px-6 rounded-lg transition duration-300"
+          >
+            Next <i class="fas fa-arrow-right ml-2"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Section 3: Subject Selection -->
+      <div class="form-section" id="section3">
+        <h2 class="text-xl font-semibold mb-6 text-gray-800 border-b pb-2">
+          Subject Selection
+        </h2>
+
+        <p class="text-gray-600 mb-6">
+          Select the subjects you want to enroll in:
+        </p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+          <div
+            class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-blue-50 cursor-pointer"
+          >
+            <input
+              type="checkbox"
+              id="maths"
+              class="h-5 w-5 text-primary focus:ring-primary"
+              value="Mathematics"
+            />
+            <label for="maths" class="ml-3 text-gray-700">Mathematics</label>
+          </div>
+
+          <div
+            class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-blue-50 cursor-pointer"
+          >
+            <input
+              type="checkbox"
+              id="physics"
+              class="h-5 w-5 text-primary focus:ring-primary"
+              value="Physics"
+            />
+            <label for="physics" class="ml-3 text-gray-700">Physics</label>
+          </div>
+
+          <div
+            class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-blue-50 cursor-pointer"
+          >
+            <input
+              type="checkbox"
+              id="chemistry"
+              class="h-5 w-5 text-primary focus:ring-primary"
+              value="Chemistry"
+            />
+            <label for="chemistry" class="ml-3 text-gray-700">Chemistry</label>
+          </div>
+
+          <div
+            class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-blue-50 cursor-pointer"
+          >
+            <input
+              type="checkbox"
+              id="biology"
+              class="h-5 w-5 text-primary focus:ring-primary"
+              value="Biology"
+            />
+            <label for="biology" class="ml-3 text-gray-700">Biology</label>
+          </div>
+
+          <div
+            class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-blue-50 cursor-pointer"
+          >
+            <input
+              type="checkbox"
+              id="english"
+              class="h-5 w-5 text-primary focus:ring-primary"
+              value="English"
+            />
+            <label for="english" class="ml-3 text-gray-700">English</label>
+          </div>
+
+          <div
+            class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-blue-50 cursor-pointer"
+          >
+            <input
+              type="checkbox"
+              id="computer"
+              class="h-5 w-5 text-primary focus:ring-primary"
+              value="Computer Science"
+            />
+            <label for="computer" class="ml-3 text-gray-700"
+              >Computer Science</label
+            >
+          </div>
+        </div>
+
+        <div class="mt-4">
+          <label
+            class="block text-sm font-medium text-gray-700 mb-1"
+            for="timing"
+            >Preferred Timing *</label
+          >
+          <select
+            id="timing"
+            name="timing"
+            required
+            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+          >
+            <option value="">Select Timing</option>
+            <option value="Morning (7 AM - 9 AM)">Morning (7 AM - 9 AM)</option>
+            <option value="Afternoon (3 PM - 5 PM)">Afternoon (3 PM - 5 PM)</option>
+            <option value="Evening (5 PM - 7 PM)">Evening (5 PM - 7 PM)</option>
+            <option value="Weekend (10 AM - 2 PM)">Weekend (10 AM - 2 PM)</option>
+                      </select>
+        </div>
+
+        <div class="flex justify-between mt-8">
+          <button
+            type="button"
+            class="prev-section bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-2 px-6 rounded-lg transition duration-300"
+          >
+            <i class="fas fa-arrow-left mr-2"></i> Previous
+          </button>
+          <button
+            type="button"
+            class="next-section bg-primary hover:bg-blue-600 text-white font-medium py-2 px-6 rounded-lg transition duration-300"
+          >
+            Next <i class="fas fa-arrow-right ml-2"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Section 4: Review & Submit -->
+      <div class="form-section" id="section4">
+        <h2 class="text-xl font-semibold mb-6 text-gray-800 border-b pb-2">
+          Review Your Information
+        </h2>
+
+        <div class="bg-blue-50 p-6 rounded-lg mb-6">
+          <h3 class="text-lg font-medium text-blue-800 mb-4">
+            Please review your information before submitting
+          </h3>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <h4 class="font-medium text-gray-700">Personal Details</h4>
+              <p class="text-gray-600" id="review-name">Name: </p>
+              <p class="text-gray-600" id="review-father">Father's Name: </p>
+              <p class="text-gray-600" id="review-dob">Date of Birth: </p>
+              <p class="text-gray-600" id="review-gender">Gender: </p>
+              <p class="text-gray-600" id="review-photo">Photo: </p>
+            </div>
+
+            <div>
+              <h4 class="font-medium text-gray-700">Contact Information</h4>
+              <p class="text-gray-600" id="review-address">Address: </p>
+              <p class="text-gray-600" id="review-email">Email: </p>
+              <p class="text-gray-600" id="review-phone">Phone: </p>
+            </div>
+
+            <div>
+              <h4 class="font-medium text-gray-700">Academic Details</h4>
+              <p class="text-gray-600" id="review-school">School: </p>
+              <p class="text-gray-600" id="review-class">Class: </p>
+              <p class="text-gray-600" id="review-board">Board: </p>
+              <p class="text-gray-600" id="review-percentage">Percentage: </p>
+            </div>
+
+            <div>
+              <h4 class="font-medium text-gray-700">Subjects & Timing</h4>
+              <p class="text-gray-600" id="review-subjects">Subjects: </p>
+              <p class="text-gray-600" id="review-timing">Timing: </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-between mt-8">
+          <button
+            type="button"
+            class="prev-section bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-2 px-6 rounded-lg transition duration-300"
+          >
+            <i class="fas fa-arrow-left mr-2"></i> Previous
+          </button>
+          <button
+            type="submit"
+            class="bg-primary hover:bg-blue-600 text-white font-medium py-2 px-6 rounded-lg transition duration-300 flex items-center"
+          >
+            <i class="fas fa-file-pdf mr-2"></i> Download PDF & Submit
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Success Modal -->
+  <div id="successModal" class="success-modal">
+    <div class="success-modal-content">
+      <i class="fas fa-check-circle text-green-500 text-6xl mb-4"></i>
+      <h3 class="text-xl font-semibold text-gray-800 mb-2">Application Submitted Successfully!</h3>
+      <p class="text-gray-600 mb-6">Your admission form has been processed. You will receive a confirmation email shortly.</p>
+      <button
+        onclick="closeModal()"
+        class="bg-primary hover:bg-blue-600 text-white font-medium py-2 px-6 rounded-lg transition duration-300"
+      >
+        Close
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // Photo upload preview and drag-drop
+    const photoInput = document.getElementById('studentPhoto');
+    const photoUploadArea = document.getElementById('photoUploadArea');
+    const photoPreviewContainer = document.getElementById('photoPreview');
+    const previewImg = document.getElementById('previewImg');
+    const removePhotoBtn = document.getElementById('removePhoto');
+
+    photoUploadArea.addEventListener('click', () => {
+      photoInput.click();
+    });
+
+    photoInput.addEventListener('change', () => {
+      const file = photoInput.files[0];
+      if (file && file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = e => {
+          previewImg.src = e.target.result;
+          photoPreviewContainer.classList.remove('hidden');
+          photoUploadArea.style.display = 'none';
+        };
+        reader.readAsDataURL(file);
+      } else {
+        alert('Please select a valid image file.');
+        photoInput.value = '';
+      }
+    });
+
+    removePhotoBtn.addEventListener('click', () => {
+      photoInput.value = '';
+      previewImg.src = '';
+      photoPreviewContainer.classList.add('hidden');
+      photoUploadArea.style.display = 'block';
+    });
+
+    // Drag and drop support
+    photoUploadArea.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      photoUploadArea.classList.add('dragover');
+    });
+
+    photoUploadArea.addEventListener('dragleave', () => {
+      photoUploadArea.classList.remove('dragover');
+    });
+
+    photoUploadArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      photoUploadArea.classList.remove('dragover');
+      const files = e.dataTransfer.files;
+      if (files.length > 0) {
+        photoInput.files = files;
+        photoInput.dispatchEvent(new Event('change'));
+      }
+    });
+
+    // Multi-step form navigation
+    const nextBtns = document.querySelectorAll('.next-section');
+    const prevBtns = document.querySelectorAll('.prev-section');
+    const sections = document.querySelectorAll('.form-section');
+    const steps = document.querySelectorAll('.form-step');
+    let currentSection = 0;
+
+    function updateProgress() {
+      steps.forEach((step, index) => {
+        step.classList.remove('active', 'completed');
+        if (index < currentSection) {
+          step.classList.add('completed');
+        } else if (index === currentSection) {
+          step.classList.add('active');
+        }
+      });
+    }
+
+    nextBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (currentSection < sections.length - 1) {
+          sections[currentSection].classList.remove('active');
+          currentSection++;
+          sections[currentSection].classList.add('active');
+          updateProgress();
+          if (currentSection === sections.length - 1) {
+            populateReview();
+          }
+        }
+      });
+    });
+
+    prevBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (currentSection > 0) {
+          sections[currentSection].classList.remove('active');
+          currentSection--;
+          sections[currentSection].classList.add('active');
+          updateProgress();
+        }
+      });
+    });
+
+    // Populate review section including photo preview
+    function populateReview() {
+      document.getElementById('review-name').textContent = `Name: ${document.getElementById('studentName').value}`;
+      document.getElementById('review-father').textContent = `Father's Name: ${document.getElementById('fatherName').value}`;
+      document.getElementById('review-dob').textContent = `Date of Birth: ${document.getElementById('dob').value}`;
+      document.getElementById('review-gender').textContent = `Gender: ${document.getElementById('gender').value}`;
+      document.getElementById('review-address').textContent = `Address: ${document.getElementById('address').value}`;
+      document.getElementById('review-email').textContent = `Email: ${document.getElementById('email').value}`;
+      document.getElementById('review-phone').textContent = `Phone: ${document.getElementById('phone').value}`;
+      document.getElementById('review-school').textContent = `School: ${document.getElementById('schoolName').value}`;
+      document.getElementById('review-class').textContent = `Class: ${document.getElementById('classGrade').options[document.getElementById('classGrade').selectedIndex].text}`;
+      document.getElementById('review-board').textContent = `Board: ${document.getElementById('board').value}`;
+      document.getElementById('review-percentage').textContent = `Percentage: ${document.getElementById('percentage').value || 'N/A'}%`;
+
+      const selectedSubjects = Array.from(document.querySelectorAll('#section3 input[type="checkbox"]:checked'))
+        .map(cb => cb.value)
+        .join(', ');
+      document.getElementById('review-subjects').textContent = `Subjects: ${selectedSubjects || 'None selected'}`;
+
+      document.getElementById('review-timing').textContent = `Timing: ${document.getElementById('timing').value}`;
+
+      // Show photo preview in review
+      const photoReview = document.getElementById('review-photo');
+      const file = photoInput.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = e => {
+          photoReview.innerHTML = `<img src="${e.target.result}" alt="Student Photo" style="max-width: 120px; border-radius: 8px; border: 1px solid #ccc;" />`;
+        };
+        reader.readAsDataURL(file);
+      } else {
+        photoReview.textContent = 'Photo: Not uploaded';
+      }
+    }
+
+    // PDF generation and form submission
+    const form = document.getElementById('admissionForm');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      // Validate required fields here if needed
+
+      // Generate PDF
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+
+      // Add header
+      doc.setFontSize(22);
+      doc.setTextColor("#3B82F6");
+      doc.text("NICT Tutorial", 105, 20, null, null, "center");
+      doc.setFontSize(16);
+      doc.setTextColor("#000000");
+      doc.text("New Student Admission Form", 105, 30, null, null, "center");
+      doc.setLineWidth(0.5);
+      doc.line(15, 35, 195, 35);
+
+      // Personal Info
+      doc.setFontSize(14);
+      doc.setTextColor("#1E40AF");
+      doc.text("Personal Information", 15, 45);
+      doc.setFontSize(12);
+      doc.setTextColor("#000000");
+      let y = 55;
+      doc.text(`Student Name: ${document.getElementById('studentName').value}`, 15, y);
+      y += 8;
+      doc.text(`Father's Name: ${document.getElementById('fatherName').value}`, 15, y);
+      y += 8;
+      doc.text(`Date of Birth: ${document.getElementById('dob').value}`, 15, y);
+      y += 8;
+      doc.text(`Gender: ${document.getElementById('gender').value}`, 15, y);
+      y += 8;
+      doc.text(`Address:`, 15, y);
+      y += 6;
+      const address = document.getElementById('address').value;
+      const splitAddress = doc.splitTextToSize(address, 180);
+      doc.text(splitAddress, 15, y);
+      y += splitAddress.length * 7;
+      doc.text(`Email: ${document.getElementById('email').value}`, 15, y);
+      y += 8;
+      doc.text(`Phone: ${document.getElementById('phone').value}`, 15, y);
+      y += 12;
+
+      // Add photo if available
+      const file = photoInput.files[0];
+      if (file) {
+        const imgData = await readFileAsDataURL(file);
+        const imgProps = doc.getImageProperties(imgData);
+        const pdfWidth = 50;
+        const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+        doc.text("Photo:", 15, y);
+        doc.addImage(imgData, 'JPEG', 40, y - 8, pdfWidth, pdfHeight);
+        y += pdfHeight + 10;
+      }
+
+      // Academic Info
+      doc.setFontSize(14);
+      doc.setTextColor("#1E40AF");
+      doc.text("Academic Information", 15, y);
+      y += 10;
+      doc.setFontSize(12);
+      doc.setTextColor("#000000");
+      doc.text(`School Name: ${document.getElementById('schoolName').value}`, 15, y);
+      y += 8;
+      doc.text(`Class/Grade: ${document.getElementById('classGrade').options[document.getElementById('classGrade').selectedIndex].text}`, 15, y);
+      y += 8;
+      doc.text(`Board: ${document.getElementById('board').value}`, 15, y);
+      y += 8;
+      doc.text(`Previous Year Percentage: ${document.getElementById('percentage').value || 'N/A'}%`, 15, y);
+      y += 12;
+
+      // Subjects & Timing
+      doc.setFontSize(14);
+      doc.setTextColor("#1E40AF");
+      doc.text("Subjects & Timing", 15, y);
+      y += 10;
+      doc.setFontSize(12);
+      doc.setTextColor("#000000");
+      const selectedSubjects = Array.from(document.querySelectorAll('#section3 input[type="checkbox"]:checked'))
+        .map(cb => cb.value)
+        .join(', ') || 'None selected';
+      doc.text(`Subjects: ${selectedSubjects}`, 15, y);
+      y += 8;
+      doc.text(`Preferred Timing: ${document.getElementById('timing').value}`, 15, y);
+      y += 20;
+
+      // Footer
+      doc.setFontSize(10);
+      doc.setTextColor("#6B7280");
+      const today = new Date().toLocaleDateString();
+      doc.text(`Form submitted on: ${today}`, 15, y);
+
+      // Save PDF
+      doc.save('NICT_Admission_Form.pdf');
+
+      // Show success modal
+      showModal();
+
+      // Optionally reset form or navigate to first section
+      form.reset();
+      currentSection = 0;
+      sections.forEach((sec, idx) => {
+        sec.classList.toggle('active', idx === 0);
+      });
+      updateProgress();
+      // Reset photo preview UI
+      previewImg.src = '';
+      photoPreviewContainer.classList.add('hidden');
+      photoUploadArea.style.display = 'block';
+    });
+
+    // Helper to read file as DataURL (for image embedding)
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => resolve(e.target.result);
+        reader.onerror = e => reject(e);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Modal functions
+    const successModal = document.getElementById('successModal');
+    function showModal() {
+      successModal.style.display = 'block';
+    }
+    function closeModal() {
+      successModal.style.display = 'none';
+    }
+  </script>
+</body>
+</html>
